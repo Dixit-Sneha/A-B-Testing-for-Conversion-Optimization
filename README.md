@@ -1,79 +1,57 @@
 # Website A/B Testing for Conversion Optimization
 
-A Python-based data analysis project developed to evaluate and compare the performance of two website versions, Variant A and Variant B. The analysis uses statistical testing, confidence intervals, and simulated user traffic to measure conversion differences and determine whether the observed improvement is statistically meaningful.
+A Python statistical experimentation project evaluating whether a redesigned checkout funnel (Variant B) improves conversion rates over an existing baseline (Variant A) using confidence intervals, two-proportion Z-testing, and sequential batch simulation.
 
 ## Project Overview
 
-Website experiments can produce misleading results when natural variation in user behavior is not taken into account. This project applies statistical methods to distinguish genuine performance improvements from random fluctuations. It also simulates incoming users in batches to observe how conversion rates, statistical significance, and performance differences evolve as more data becomes available.
+This project combines a reproducible statistical analysis notebook (`Sneha_Dixit_AB_Website_Testing.ipynb`) with a tested Python module (`src/ab_testing.py`) covering:
 
-### Key Features
+- **Binomial Traffic Simulation**: Simulates 40,000 visitors per variant (`p_A = 0.10`, `p_B = 0.12`, `np.random.seed(42)`).
+- **Confidence Intervals**: Computes 95% Wald and Wilson score confidence intervals for variant conversion rates.
+- **Hypothesis Testing**: Runs a one-sided two-proportion Z-test (`H0: p_B <= p_A` vs `H1: p_B > p_A`) via `statsmodels.stats.proportion.proportions_ztest`.
+- **Sequential Batch Monitoring**: Simulates 60 sequential batches of 100 visitors per arm to inspect how conversion lift and unadjusted p-values stabilize as sample size grows.
 
-* **Hypothesis Testing:** Uses a two-proportion Z-test to determine whether the conversion difference between the two variants is statistically significant.
-* **Confidence Interval Analysis:** Calculates and visualizes 95% confidence intervals to represent the uncertainty surrounding the estimated conversion rates.
-* **Batch-Based Experiment Simulation:** Models incoming website traffic in sequential batches using binomial sampling to observe how experiment results develop over time.
-* **Data Visualization:** Generates charts with error bars and trend plots to present conversion metrics and statistical results clearly.
+## Verified Notebook Results (`seed = 42`, `n = 40,000` per arm)
 
----
+| Metric | Variant A (Control) | Variant B (Treatment) |
+| --- | --- | --- |
+| Visitors | 40,000 | 40,000 |
+| Conversions | 3,943 | 4,853 |
+| Observed Conversion Rate | 9.86% (`0.098575`) | 12.13% (`0.121325`) |
+| 95% Wald Confidence Interval | `[9.57%, 10.15%]` | `[11.81%, 12.45%]` |
 
-## Technical Stack & Library Selection
+- **One-sided Two-Proportion Z-test:** `Z = 10.285`, `p < 0.0001` (reject `H0` at `alpha = 0.05`).
+- **Sequential Batch Run (60 batches x 100 visitors/arm = 6,000 per arm):** Final observed conversion rates of `9.567%` (Variant A) and `11.900%` (Variant B), observed lift `+2.333%`, `Z = 4.13`, `p < 0.0001`.
 
-The project is implemented using commonly used Python data analysis and statistical libraries:
+## Methodological Notes & Limitations
 
-* **`NumPy`**: Used for numerical operations, array processing, and binomial sampling through `np.random.binomial`.
-* **`Pandas`**: Handles structured datasets, aggregation, and cumulative results across simulation batches.
-* **`Matplotlib`**: Used to generate bar charts, line plots, and confidence interval visualizations.
-* **`SciPy`**: Provides statistical functions required for the analysis.
-* **`Statsmodels`**: Used for statistical modeling and implementation of the `proportions_ztest`.
+- **Fixed-Horizon vs. Sequential Peeking**: Evaluating a fixed `alpha = 0.05` threshold after every batch inflates Type I error (false positive rate) when used as an early-stopping rule. Production sequential testing should use pre-registered sample sizes, alpha-spending functions (e.g., O'Brien-Fleming), or always-valid p-values.
+- **Simulated Data**: Outcomes are generated synthetically via binomial sampling rather than observed production telemetry.
 
----
+## Repository Structure
 
-## Experimental Setup & Framework
+```text
+A-B-Testing-for-Conversion-Optimization/
+├── .github/workflows/ci.yml               # Ruff lint and pytest CI
+├── src/ab_testing.py                      # Reusable CI, Z-test, and simulation functions
+├── tests/test_ab_testing.py               # Unit tests for CIs, Z-test, and reproducibility
+├── Sneha_Dixit_AB_Website_Testing.ipynb   # Interactive analysis and visualization notebook
+├── requirements.txt
+└── README.md
+```
 
-### 1. Initial Experiment Setup
+## Setup & Verification
 
-* **Sample Size:** 10,000 users for each website variant.
-* **Expected Conversion Rates:**
+```bash
+python -m venv .venv
+# Activate virtual environment, then:
+pip install -r requirements.txt pytest ruff
+ruff check src/ tests/
+pytest tests/ -v
+```
 
-  * **Variant A:** 10% expected conversion rate.
-  * **Variant B:** 12% expected conversion rate.
+To open and run the notebook:
 
-### 2. Simulated Live Traffic
-
-* **Simulation Method:** Users are introduced through sequential batches across 30+ iterations.
-* **Tracked Metrics:** Each stage records the conversion lift between Variant B and Variant A along with the corresponding p-value to monitor the progression of the experiment.
-
----
-
-## Analysis & Key Findings
-
-The standard experimental simulation produced the following results:
-
-### Conversion Rates & Confidence Intervals
-
-* **Variant A (Control):** 973 conversions → **9.86% conversion rate**
-
-  * **95% Confidence Interval:** [9.15% ...
-* **Variant B (Treatment):** 1,134 conversions → **12.13% conversion rate**
-
-  * **95% Confidence Interval:** [10.72% ...
-
-> **Statistical Insight:** The confidence intervals for the two variants show no overlap, providing strong evidence that the higher conversion rate observed for Variant B is unlikely to be caused by random variation alone.
-
-### Statistical Significance
-
-* **Z-statistic:** `5.10`
-* **p-value:** `0.0000003`
-
-Because the p-value is substantially lower than the commonly used significance level of **α = 0.05**, the Null Hypothesis (H0) is rejected. The results therefore provide strong statistical evidence that Variant B performs better than Variant A.
-
----
-
-## Strategic Recommendations & Stopping Rules
-
-For practical deployment of A/B experiments, the project recommends using predefined stopping conditions to avoid making decisions from unstable early results:
-
-1. **Set a Minimum Sample Size:** Avoid ending an experiment prematurely because of temporary fluctuations during the first few batches.
-2. **Monitor Statistical Significance:** The p-value should remain consistently below **0.05** across multiple consecutive batches before making a final decision.
-3. **Check Conversion Lift Stability:** The improvement in Variant B should remain positive and gradually stabilize around the expected performance difference.
-
-**Final Recommendation:** Based on the simulated results, Variant B should be deployed to production traffic, as the statistical analysis indicates a reliable improvement in conversion performance.
+```bash
+jupyter notebook Sneha_Dixit_AB_Website_Testing.ipynb
+```
