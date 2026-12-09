@@ -1,15 +1,14 @@
 # Website A/B Testing for Conversion Optimization
 
-A Python statistical experimentation project evaluating whether a redesigned checkout funnel (Variant B) improves conversion rates over an existing baseline (Variant A) using confidence intervals, two-proportion Z-testing, and sequential batch simulation.
+An installable Python experimentation and statistical testing package evaluating conversion optimization across control (Variant A) and treatment (Variant B) arms using frequentist hypothesis testing, Bayesian Beta-Binomial inference, power/MDE sample sizing, and sequential stopping boundaries.
 
-## Project Overview
+## Key Capabilities
 
-This project combines a reproducible statistical analysis notebook (`Sneha_Dixit_AB_Website_Testing.ipynb`) with a tested Python module (`src/ab_testing.py`) covering:
-
-- **Binomial Traffic Simulation**: Simulates 40,000 visitors per variant (`p_A = 0.10`, `p_B = 0.12`, `np.random.seed(42)`).
-- **Confidence Intervals**: Computes 95% Wald and Wilson score confidence intervals for variant conversion rates.
-- **Hypothesis Testing**: Runs a one-sided two-proportion Z-test (`H0: p_B <= p_A` vs `H1: p_B > p_A`) via `statsmodels.stats.proportion.proportions_ztest`.
-- **Sequential Batch Monitoring**: Simulates 60 sequential batches of 100 visitors per arm to inspect how conversion lift and unadjusted p-values stabilize as sample size grows.
+- **Frequentist Confidence Intervals & Z-Testing**: Computes 95% Wald and Wilson score confidence intervals alongside one-sided two-proportion Z-tests (`src/ab_testing.py`).
+- **Power Analysis & MDE Sample Sizing**: Calculates required sample size per arm for a given baseline conversion rate, minimum detectable lift, alpha, and statistical power (`required_sample_size_per_arm`).
+- **Bayesian Beta-Binomial Evaluation**: Estimates posterior probability `P(p_B > p_A)` and expected conversion loss for each rollout decision (`bayesian_beta_binomial_test`).
+- **Sequential Peeking Guard**: Implements O'Brien-Fleming interim stopping boundaries (`obrien_fleming_alpha_boundary`) to prevent Type I error inflation during continuous monitoring.
+- **Reproducible CLI Pipeline (`ab-test`)**: Outputs frequentist, Bayesian, and power results to `outputs/ab_report.json`.
 
 ## Verified Notebook Results (`seed = 42`, `n = 40,000` per arm)
 
@@ -23,35 +22,36 @@ This project combines a reproducible statistical analysis notebook (`Sneha_Dixit
 - **One-sided Two-Proportion Z-test:** `Z = 10.285`, `p < 0.0001` (reject `H0` at `alpha = 0.05`).
 - **Sequential Batch Run (60 batches x 100 visitors/arm = 6,000 per arm):** Final observed conversion rates of `9.567%` (Variant A) and `11.900%` (Variant B), observed lift `+2.333%`, `Z = 4.13`, `p < 0.0001`.
 
-## Methodological Notes & Limitations
-
-- **Fixed-Horizon vs. Sequential Peeking**: Evaluating a fixed `alpha = 0.05` threshold after every batch inflates Type I error (false positive rate) when used as an early-stopping rule. Production sequential testing should use pre-registered sample sizes, alpha-spending functions (e.g., O'Brien-Fleming), or always-valid p-values.
-- **Simulated Data**: Outcomes are generated synthetically via binomial sampling rather than observed production telemetry.
-
-## Repository Structure
+## Project Structure
 
 ```text
 A-B-Testing-for-Conversion-Optimization/
 ├── .github/workflows/ci.yml               # Ruff lint and pytest CI
-├── src/ab_testing.py                      # Reusable CI, Z-test, and simulation functions
-├── tests/test_ab_testing.py               # Unit tests for CIs, Z-test, and reproducibility
+├── src/
+│   ├── ab_testing.py                      # Frequentist, Bayesian, Power/MDE & O'Brien-Fleming functions
+│   └── cli.py                             # CLI pipeline generating JSON experiment reports
+├── tests/test_ab_testing.py               # Unit and CLI tests
 ├── Sneha_Dixit_AB_Website_Testing.ipynb   # Interactive analysis and visualization notebook
+├── pyproject.toml                         # Installable package & tool config
 ├── requirements.txt
-└── README.md
+└── LICENSE
 ```
 
-## Setup & Verification
+## Installation & Usage
 
 ```bash
 python -m venv .venv
 # Activate virtual environment, then:
-pip install -r requirements.txt pytest ruff
+pip install -e . pytest ruff
+
+# Run CLI experiment report
+python -m src.cli --visitors-a 40000 --rate-a 0.10 --visitors-b 40000 --rate-b 0.12 --output-dir outputs
+
+# Verify code quality and tests
 ruff check src/ tests/
-pytest tests/ -v
+python -m pytest tests/ -v
 ```
 
-To open and run the notebook:
+## License
 
-```bash
-jupyter notebook Sneha_Dixit_AB_Website_Testing.ipynb
-```
+MIT License - see [LICENSE](LICENSE).

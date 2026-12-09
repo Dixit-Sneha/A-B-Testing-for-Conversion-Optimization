@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
 from scipy import stats
-from statsmodels.stats.proportion import proportion_confint, proportions_ztest
+from statsmodels.stats.power import NormalIndPower
+from statsmodels.stats.proportion import (
+    proportion_confint,
+    proportion_effectsize,
+    proportions_ztest,
+)
 
 
 @dataclass(frozen=True)
@@ -15,6 +21,13 @@ class VariantSummary:
     conversion_rate: float
     ci_low: float
     ci_high: float
+
+
+@dataclass(frozen=True)
+class BayesianResult:
+    prob_b_beats_a: float
+    expected_loss_choosing_b: float
+    expected_loss_choosing_a: float
 
 
 def proportion_wald_ci(
@@ -68,6 +81,77 @@ def two_proportion_z_test(
     nobs = np.array([visitors_b, visitors_a], dtype=int)
     z_stat, p_value = proportions_ztest(count, nobs, alternative=alternative)
     return float(z_stat), float(p_value)
+
+
+def required_sample_size_per_arm(
+    baseline_rate: float,
+    min_detectable_lift: float,
+    alpha: float = 0.05,
+    power: float = 0.80,
+    alternative: str = "larger",
+) -> int:
+    """Compute minimum visitors per variant to detect min_detectable_lift at given power."""
+    if not (0.0 < baseline_rate < 1.0):
+        raise ValueError("baseline_rate must be in (0, 1).")
+    target_rate = baseline_rate + min_detectable_lift
+    if not (0.0 < target_rate < 1.0):
+        raise ValueError("baseline_rate + min_detectable_lift must be in (0, 1).")
+    if not (0.0 < alpha < 1.0) or not (0.0 < power < 1.0):
+        raise ValueError("alpha and power must be in (0, 1).")
+
+    effect = float(proportion_effectsize(target_rate, baseline_rate))
+    n_arm = NormalIndPower().solve_power(
+        effect_size=effect,
+        power=power,
+        alpha=alpha,
+        ratio=1.0,
+        alternative=alternative,
+    )
+    return int(math.ceil(float(n_arm)))
+
+
+def bayesian_beta_binomial_test(
+    conversions_a: int,
+    visitors_a: int,
+    conversions_b: int,
+    visitors_b: int,
+    prior_alpha: float = 1.0,
+    prior_beta: float = 1.0,
+    samples: int = 50_000,
+    seed: int = 42,
+) -> BayesianResult:
+    """Estimate P(p_B > p_A) and expected conversion loss using Beta-Binomial posteriors."""
+    if visitors_a <= 0 or visitors_b <= 0:
+        raise ValueError("Visitor counts must be positive.")
+    rng = np.random.default_rng(seed)
+    post_a = rng.beta(prior_alpha + conversions_a, prior_beta + (visitors_a - conversions_a), samples)
+    post_b = rng.beta(prior_alpha + conversions_b, prior_beta + (visitors_b - conversions_b), samples)
+    diff = post_b - post_a
+    prob_b = float(np.mean(diff > 0.0))
+    loss_b = float(np.mean(np.maximum(post_a - post_b, 0.0)))
+    loss_a = float(np.mean(np.maximum(post_b - post_a, 0.0)))
+    return BayesianResult(
+        prob_b_beats_a=prob_b,
+        expected_loss_choosing_b=loss_b,
+        expected_loss_choosing_a=loss_a,
+    )
+
+
+def obrien_fleming_alpha_boundary(
+    info_fraction: float,
+    overall_alpha: float = 0.05,
+) -> float:
+    """
+    Compute O'Brien-Fleming one-sided p-value stopping threshold at interim fraction t in (0, 1].
+    Early interim looks require much stricter significance to control family-wise Type I error.
+    """
+    if not (0.0 < info_fraction <= 1.0):
+        raise ValueError("info_fraction must be in (0, 1].")
+    if not (0.0 < overall_alpha < 1.0):
+        raise ValueError("overall_alpha must be in (0, 1).")
+    z_final = float(stats.norm.ppf(1.0 - overall_alpha))
+    z_boundary = z_final / math.sqrt(info_fraction)
+    return float(stats.norm.sf(z_boundary))
 
 
 def simulate_ab_experiment(

@@ -1,13 +1,20 @@
 from __future__ import annotations
 
+import json
+import pathlib
+
 import pytest
 
 from src.ab_testing import (
+    bayesian_beta_binomial_test,
+    obrien_fleming_alpha_boundary,
     proportion_wald_ci,
     proportion_wilson_ci,
+    required_sample_size_per_arm,
     simulate_ab_experiment,
     two_proportion_z_test,
 )
+from src.cli import main as cli_main
 
 
 def test_wald_and_wilson_ci_match_known_values() -> None:
@@ -27,6 +34,20 @@ def test_two_proportion_z_test_detects_notebook_lift() -> None:
     assert p_val < 1e-20
 
 
+def test_power_bayesian_and_obrien_fleming() -> None:
+    n_req = required_sample_size_per_arm(0.10, 0.02, alpha=0.05, power=0.80)
+    assert 2_500 <= n_req <= 4_000
+
+    bayes = bayesian_beta_binomial_test(3943, 40_000, 4853, 40_000)
+    assert bayes.prob_b_beats_a > 0.999
+    assert bayes.expected_loss_choosing_b < 1e-5
+
+    early = obrien_fleming_alpha_boundary(0.25, overall_alpha=0.05)
+    mid = obrien_fleming_alpha_boundary(0.50, overall_alpha=0.05)
+    final = obrien_fleming_alpha_boundary(1.00, overall_alpha=0.05)
+    assert early < mid < final == pytest.approx(0.05, abs=1e-6)
+
+
 def test_simulate_ab_experiment_is_reproducible() -> None:
     a1, b1, z1, p1 = simulate_ab_experiment(seed=42)
     a2, b2, z2, p2 = simulate_ab_experiment(seed=42)
@@ -35,6 +56,15 @@ def test_simulate_ab_experiment_is_reproducible() -> None:
     assert z1 == z2
     assert p1 == p2
     assert b1.conversion_rate > a1.conversion_rate
+
+
+def test_cli_generates_json_report(tmp_path: pathlib.Path) -> None:
+    out_dir = tmp_path / "out"
+    rc = cli_main(["--output-dir", str(out_dir)])
+    assert rc == 0
+    report = json.loads((out_dir / "ab_report.json").read_text(encoding="utf-8"))
+    assert report["frequentist"]["p_value"] < 0.05
+    assert report["bayesian"]["prob_b_beats_a"] > 0.99
 
 
 def test_invalid_inputs_raise_value_error() -> None:

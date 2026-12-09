@@ -1,3 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ab-testing-suite"
+version = "1.0.0"
+description = "Product experimentation toolkit: frequentist Z-tests, Wilson/Wald CIs, power/MDE sample sizing, Bayesian Beta-Binomial inference, and sequential stopping boundaries."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26,<3.0",
+    "pandas>=2.2,<3.0",
+    "scipy>=1.13,<2.0",
+    "statsmodels>=0.14,<1.0",
+    "matplotlib>=3.8,<4.0",
+]
+
+[project.scripts]
+ab-test = "src.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
