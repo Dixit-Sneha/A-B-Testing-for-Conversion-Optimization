@@ -11,6 +11,7 @@ from src.ab_testing import (
     proportion_wald_ci,
     proportion_wilson_ci,
     required_sample_size_per_arm,
+    sample_ratio_mismatch_check,
     simulate_ab_experiment,
     two_proportion_z_test,
 )
@@ -58,13 +59,27 @@ def test_simulate_ab_experiment_is_reproducible() -> None:
     assert b1.conversion_rate > a1.conversion_rate
 
 
-def test_cli_generates_json_report(tmp_path: pathlib.Path) -> None:
+def test_sample_ratio_mismatch_check_detects_imbalance() -> None:
+    ok = sample_ratio_mismatch_check(40_050, 39_950)
+    assert ok.srm_detected is False
+    assert ok.p_value > 0.05
+
+    bad = sample_ratio_mismatch_check(40_000, 37_500)
+    assert bad.srm_detected is True
+    assert bad.p_value < 0.001
+
+
+def test_cli_generates_json_report_and_visuals(tmp_path: pathlib.Path) -> None:
     out_dir = tmp_path / "out"
-    rc = cli_main(["--output-dir", str(out_dir)])
+    vis_dir = tmp_path / "visuals"
+    rc = cli_main(["--output-dir", str(out_dir), "--visuals-dir", str(vis_dir)])
     assert rc == 0
     report = json.loads((out_dir / "ab_report.json").read_text(encoding="utf-8"))
     assert report["frequentist"]["p_value"] < 0.05
     assert report["bayesian"]["prob_b_beats_a"] > 0.99
+    assert report["srm_check"]["srm_detected"] is False
+    assert (vis_dir / "conversion_rates_ci.png").exists()
+    assert (vis_dir / "sequential_alpha_spending.png").exists()
 
 
 def test_invalid_inputs_raise_value_error() -> None:

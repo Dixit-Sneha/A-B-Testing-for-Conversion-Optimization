@@ -30,6 +30,17 @@ class BayesianResult:
     expected_loss_choosing_a: float
 
 
+@dataclass(frozen=True)
+class SrmResult:
+    observed_a: int
+    observed_b: int
+    expected_a: float
+    expected_b: float
+    chi2_stat: float
+    p_value: float
+    srm_detected: bool
+
+
 def proportion_wald_ci(
     successes: int,
     n: int,
@@ -152,6 +163,33 @@ def obrien_fleming_alpha_boundary(
     z_final = float(stats.norm.ppf(1.0 - overall_alpha))
     z_boundary = z_final / math.sqrt(info_fraction)
     return float(stats.norm.sf(z_boundary))
+
+
+def sample_ratio_mismatch_check(
+    visitors_a: int,
+    visitors_b: int,
+    expected_ratio_a: float = 0.5,
+    alpha: float = 0.001,
+) -> SrmResult:
+    """Test whether traffic split deviates significantly from intended randomization ratio."""
+    if visitors_a <= 0 or visitors_b <= 0:
+        raise ValueError("Visitor counts must be positive.")
+    if not (0.0 < expected_ratio_a < 1.0):
+        raise ValueError("expected_ratio_a must be in (0, 1).")
+
+    total = visitors_a + visitors_b
+    exp_a = total * expected_ratio_a
+    exp_b = total * (1.0 - expected_ratio_a)
+    chi2_stat, p_val = stats.chisquare([visitors_a, visitors_b], f_exp=[exp_a, exp_b])
+    return SrmResult(
+        observed_a=visitors_a,
+        observed_b=visitors_b,
+        expected_a=float(exp_a),
+        expected_b=float(exp_b),
+        chi2_stat=float(chi2_stat),
+        p_value=float(p_val),
+        srm_detected=bool(float(p_val) < alpha),
+    )
 
 
 def simulate_ab_experiment(
