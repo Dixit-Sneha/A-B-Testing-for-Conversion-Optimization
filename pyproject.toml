@@ -8,7 +8,6 @@ version = "1.0.0"
 description = "Product experimentation toolkit: frequentist Z-tests, Wilson/Wald CIs, power/MDE sample sizing, Bayesian Beta-Binomial inference, and sequential stopping boundaries."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
 dependencies = [
     "numpy>=1.26,<3.0",
     "pandas>=2.2,<3.0",

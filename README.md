@@ -34,7 +34,6 @@ A-B-Testing-for-Conversion-Optimization/
 ├── Sneha_Dixit_AB_Website_Testing.ipynb   # Interactive analysis and visualization notebook
 ├── pyproject.toml                         # Installable package & tool config
 ├── requirements.txt
-└── LICENSE
 ```
 
 ## Installation & Usage
@@ -51,7 +50,3 @@ python -m src.cli --visitors-a 40000 --rate-a 0.10 --visitors-b 40000 --rate-b 0
 ruff check src/ tests/
 python -m pytest tests/ -v
 ```
-
-## License
-
-MIT License - see [LICENSE](LICENSE).
